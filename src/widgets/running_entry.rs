@@ -237,22 +237,39 @@ impl RunningEntry {
             .into_iter()
             .enumerate()
             .map(|(i, entry)| {
+                let highlighted = self.highlighted == Some(i);
                 let mut meta =
                     row![entry.project(&profile.projects).project_badge()]
                         .spacing(6)
                         .align_y(Vertical::Center);
                 if !entry.tags.is_empty() {
-                    meta = meta.push(text(entry.tags.join(", ")).size(12));
+                    meta = meta.push(
+                        text(entry.tags.join(", "))
+                            .size(12)
+                            .color(iced::color!(0xd8d8d8)),
+                    );
                 }
                 button(column![
                     text(entry.description_text())
                         .wrapping(text::Wrapping::None),
                     meta
                 ])
-                .style(if self.highlighted == Some(i) {
-                    button::secondary
-                } else {
-                    button::text
+                .style(move |_, status| {
+                    let background = if highlighted {
+                        iced::color!(0x333333)
+                    } else if matches!(
+                        status,
+                        button::Status::Hovered | button::Status::Pressed
+                    ) {
+                        iced::color!(0x2a2a2a)
+                    } else {
+                        iced::color!(0x161616)
+                    };
+                    button::Style {
+                        background: Some(background.into()),
+                        text_color: Color::WHITE,
+                        ..button::Style::default()
+                    }
                 })
                 .on_press(RunningEntryMessage::StartSuggestion(Box::new(
                     entry.clone(),
@@ -264,7 +281,7 @@ impl RunningEntry {
             .collect();
         let overlay = container(iced::widget::Column::with_children(items))
             .style(|_| container::Style {
-                background: Some(iced::color!(0x1e1e1e).into()),
+                background: Some(iced::color!(0x161616).into()),
                 text_color: Some(Color::WHITE),
                 border: Border {
                     color: iced::color!(0x444444),

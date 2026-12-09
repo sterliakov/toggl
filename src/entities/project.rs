@@ -18,6 +18,19 @@ impl std::fmt::Display for ProjectId {
     }
 }
 
+/// Black on light backgrounds, white on dark ones.
+fn readable_text_color(background: iced::Color) -> iced::Color {
+    let luma = 0.114f32.mul_add(
+        background.b,
+        0.299f32.mul_add(background.r, 0.587 * background.g),
+    );
+    if luma > 0.5 {
+        iced::Color::BLACK
+    } else {
+        iced::Color::WHITE
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub id: ProjectId,
@@ -88,9 +101,11 @@ impl MaybeProject {
     ) -> badge::Badge<'a, T, iced::Theme, iced::Renderer> {
         if let Self::Some(project) = self {
             let color = project.parsed_color();
+            let text_color = readable_text_color(color);
             badge(text(project.name.clone()).size(10).line_height(1.0)).style(
                 move |_, _| badge::Style {
                     background: color.into(),
+                    text_color,
                     ..badge::Style::default()
                 },
             )
@@ -99,5 +114,22 @@ impl MaybeProject {
                 .style(iced_aw::style::badge::light)
         }
         .height(22)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::readable_text_color;
+
+    #[test]
+    fn badge_text_contrasts_with_background() {
+        assert_eq!(
+            readable_text_color(iced::color!(0x3a3a3a)),
+            iced::Color::WHITE
+        );
+        assert_eq!(
+            readable_text_color(iced::color!(0xf5c518)),
+            iced::Color::BLACK
+        );
     }
 }
