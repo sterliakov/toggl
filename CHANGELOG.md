@@ -1,6 +1,7 @@
 ## 0.3.5 (unreleased)
 
 * bugfix: refresh icon (activity indicator) and clear error on profile change
+* bugfix: project name was not rendered in the project badge, only its color
 
 ## 0.3.4
 
