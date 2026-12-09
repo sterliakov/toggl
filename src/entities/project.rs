@@ -91,6 +91,7 @@ impl MaybeProject {
             badge(text("No project".to_owned()).size(10).line_height(1.0))
                 .style(iced_aw::style::badge::light)
         }
+        .padding(5)
         .height(22)
     }
 }
