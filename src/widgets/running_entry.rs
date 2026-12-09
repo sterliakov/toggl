@@ -164,3 +164,105 @@ impl RunningEntry {
         .into()
     }
 }
+
+pub const SUGGESTION_LIMIT: usize = 7;
+
+/// Past entries whose description contains `query`, newest first,
+/// deduplicated by (description, project, tags).
+pub fn suggestions<'a>(
+    entries: &'a [TimeEntry],
+    query: &str,
+    limit: usize,
+) -> Vec<&'a TimeEntry> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return vec![];
+    }
+    let mut seen = Vec::new();
+    let mut out = Vec::new();
+    for entry in entries {
+        let Some(desc) = entry.description.as_deref() else {
+            continue;
+        };
+        // `ProjectId` is not `Hash`, so dedup with a `Vec`: at most a few
+        // hundred entries are loaded.
+        let key = (desc, entry.project_id, &entry.tags);
+        if desc.to_lowercase().contains(&query) && !seen.contains(&key) {
+            seen.push(key);
+            out.push(entry);
+            if out.len() == limit {
+                break;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod test {
+    use super::suggestions;
+    use crate::entities::ProjectId;
+    use crate::time_entry::TimeEntry;
+
+    fn e(
+        id: u64,
+        desc: Option<&str>,
+        project: Option<u64>,
+        tags: &[&str],
+    ) -> TimeEntry {
+        TimeEntry {
+            id,
+            description: desc.map(str::to_owned),
+            project_id: project.map(ProjectId::new),
+            tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn cyrillic_case_insensitive() {
+        let es = [e(1, Some("Обед"), None, &[])];
+        assert_eq!(suggestions(&es, "обе", 7).len(), 1);
+        assert_eq!(suggestions(&es, "ОБЕ", 7).len(), 1);
+    }
+
+    #[test]
+    fn substring_anywhere() {
+        let es = [e(1, Some("ревью кода"), None, &[])];
+        assert_eq!(suggestions(&es, "код", 7).len(), 1);
+    }
+
+    #[test]
+    fn empty_or_blank_query_gives_nothing() {
+        let es = [e(1, Some("a"), None, &[])];
+        assert!(suggestions(&es, "", 7).is_empty());
+        assert!(suggestions(&es, "   ", 7).is_empty());
+    }
+
+    #[test]
+    fn dedup_keeps_newest_first() {
+        let es = [
+            e(3, Some("a"), Some(1), &["t"]),
+            e(2, Some("a"), Some(1), &["t"]),
+            e(1, Some("ab"), None, &[]),
+        ];
+        let ids: Vec<u64> =
+            suggestions(&es, "a", 7).iter().map(|x| x.id).collect();
+        assert_eq!(ids, [3, 1]);
+    }
+
+    #[test]
+    fn same_description_different_project_kept() {
+        let es = [e(2, Some("a"), Some(1), &[]), e(1, Some("a"), Some(2), &[])];
+        assert_eq!(suggestions(&es, "a", 7).len(), 2);
+    }
+
+    #[test]
+    fn skips_entries_without_description_and_respects_limit() {
+        let mut es: Vec<TimeEntry> = (0..10)
+            .map(|i| e(i, Some(&format!("x{i}")), None, &[]))
+            .collect();
+        es.push(e(99, None, None, &[]));
+        assert_eq!(suggestions(&es, "x", 7).len(), 7);
+    }
+}
