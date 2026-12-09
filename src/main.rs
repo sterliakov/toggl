@@ -473,6 +473,14 @@ impl App {
                         .transition()
                         .map(Message::SetUpdateStep);
                 }
+                Message::KeyPressed(key, m) => {
+                    return temp_state
+                        .running_entry_widget
+                        .handle_key(key, m)
+                        .map_or_else(Command::none, |t| {
+                            t.map(Message::RunningEntryProxy)
+                        })
+                }
                 _ => {}
             },
             Screen::EditEntry(screen) => match message {
@@ -856,9 +864,12 @@ impl App {
                     (NamedKey::Enter | NamedKey::Tab, m) => {
                         Some(Message::KeyPressed(key, m))
                     }
-                    (NamedKey::Escape, m) if m.is_empty() => {
-                        Some(Message::KeyPressed(key, m))
-                    }
+                    (
+                        NamedKey::Escape
+                        | NamedKey::ArrowUp
+                        | NamedKey::ArrowDown,
+                        m,
+                    ) if m.is_empty() => Some(Message::KeyPressed(key, m)),
                     _ => None,
                 }
             }),
