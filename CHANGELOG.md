@@ -1,6 +1,10 @@
 ## 0.3.5 (unreleased)
 
 * bugfix: refresh icon (activity indicator) and clear error on profile change
+* feature: autocomplete in "Create new entry" from recent history (starts the entry with its project and tags)
+* bugfix: keep tags when creating and duplicating entries
+* bugfix: readable project badge text on dark project colors
+* bugfix: Ctrl+A selects all on non-Latin keyboard layouts
 
 ## 0.3.4
 
