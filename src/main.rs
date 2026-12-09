@@ -32,7 +32,7 @@ use itertools::Itertools as _;
 use log::{debug, error, info};
 use screens::{LegalInfo, LegalInfoMessage};
 use state::{EntryEditAction, EntryEditInfo};
-use utils::duration_to_hm;
+use utils::{duration_to_hm, is_select_all_on_foreign_layout};
 use widgets::{default_button_text, menu_button, menu_icon};
 
 mod cli;
@@ -172,6 +172,7 @@ enum Message {
     SelectProject(Option<ProjectId>),
     SelectProfile(String),
     KeyPressed(NamedKey, keyboard::Modifiers),
+    SelectAllFocused,
     SetUpdateStep(UpdateStep),
     OpenLegalScreen,
     OptimisticUpdate(EntryEditInfo),
@@ -293,6 +294,9 @@ impl App {
                 error!("Received generic error: {e}");
                 self.error = e;
                 return Command::none();
+            }
+            Message::SelectAllFocused => {
+                return utils::select_all_focused();
             }
             Message::KeyPressed(NamedKey::Tab, m) => {
                 return if m.is_empty() {
@@ -472,6 +476,14 @@ impl App {
                         .update_step
                         .transition()
                         .map(Message::SetUpdateStep);
+                }
+                Message::KeyPressed(key, m) => {
+                    return temp_state
+                        .running_entry_widget
+                        .handle_key(key, m)
+                        .map_or_else(Command::none, |t| {
+                            t.map(Message::RunningEntryProxy)
+                        })
                 }
                 _ => {}
             },
@@ -848,6 +860,22 @@ impl App {
         iced::Subscription::batch(vec![
             iced::time::every(std::time::Duration::from_secs(1))
                 .map(|_| Message::Tick),
+            iced::event::listen_with(|event, _status, _window| match event {
+                iced::Event::Keyboard(keyboard::Event::KeyPressed {
+                    key,
+                    physical_key,
+                    modifiers,
+                    ..
+                }) if is_select_all_on_foreign_layout(
+                    &key,
+                    physical_key,
+                    modifiers,
+                ) =>
+                {
+                    Some(Message::SelectAllFocused)
+                }
+                _ => None,
+            }),
             on_key_press(|key, modifiers| {
                 let Key::Named(key) = key else {
                     return None;
@@ -856,9 +884,12 @@ impl App {
                     (NamedKey::Enter | NamedKey::Tab, m) => {
                         Some(Message::KeyPressed(key, m))
                     }
-                    (NamedKey::Escape, m) if m.is_empty() => {
-                        Some(Message::KeyPressed(key, m))
-                    }
+                    (
+                        NamedKey::Escape
+                        | NamedKey::ArrowUp
+                        | NamedKey::ArrowDown,
+                        m,
+                    ) if m.is_empty() => Some(Message::KeyPressed(key, m)),
                     _ => None,
                 }
             }),

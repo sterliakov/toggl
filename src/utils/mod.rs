@@ -5,9 +5,11 @@ use chrono::{
 use iced::keyboard::Modifiers;
 
 mod client;
+mod select_all;
 mod serde;
 
 pub use client::{Client, Result as NetResult};
+pub use select_all::{is_select_all_on_foreign_layout, select_all_focused};
 pub use serde::maybe_vec_deserialize;
 
 pub fn duration_to_hms(duration: &Duration) -> String {
