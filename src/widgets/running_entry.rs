@@ -100,6 +100,7 @@ impl CustomWidget<RunningEntryMessage> for RunningEntry {
                         Some(description),
                         workspace_id,
                         project_id,
+                        vec![],
                         &client,
                     );
                     match fut.await {

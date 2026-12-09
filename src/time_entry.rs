@@ -142,6 +142,7 @@ impl TimeEntry {
         description: Option<String>,
         workspace_id: WorkspaceId,
         project_id: Option<ProjectId>,
+        tags: Vec<String>,
         client: &Client,
     ) -> NetResult<Self> {
         debug!("Creating a time entry...");
@@ -152,6 +153,7 @@ impl TimeEntry {
             start: Local::now(),
             workspace_id,
             project_id,
+            tags,
         };
         client
             .post(format!(
@@ -172,6 +174,7 @@ impl TimeEntry {
             self.description,
             self.workspace_id,
             self.project_id,
+            self.tags,
             client,
         )
         .await
@@ -187,6 +190,7 @@ struct CreateTimeEntry {
     start: DateTime<Local>,
     workspace_id: WorkspaceId,
     project_id: Option<ProjectId>,
+    tags: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -270,9 +274,15 @@ mod test {
         let ws = me.workspaces.first().expect("no workspace").id;
         let initial_count = me.time_entries.len();
 
-        TimeEntry::create_running(Some("Test".to_owned()), ws, None, &client)
-            .await
-            .expect("create");
+        TimeEntry::create_running(
+            Some("Test".to_owned()),
+            ws,
+            None,
+            vec![],
+            &client,
+        )
+        .await
+        .expect("create");
         let entries =
             TimeEntry::load(None, &client).await.expect("get entries");
         assert_eq!(entries.len(), initial_count + 1);
@@ -342,6 +352,21 @@ mod test {
         TimeEntry::load(last.map(|e| e.start), &client)
             .await
             .expect("get older");
+    }
+
+    #[test]
+    fn create_request_carries_tags() {
+        let req = super::CreateTimeEntry {
+            created_with: "x".to_owned(),
+            description: None,
+            duration: -1,
+            start: chrono::Local::now(),
+            workspace_id: crate::entities::WorkspaceId::default(),
+            project_id: None,
+            tags: vec!["a".to_owned(), "b".to_owned()],
+        };
+        let v = serde_json::to_value(&req).expect("serialize");
+        assert_eq!(v["tags"], serde_json::json!(["a", "b"]));
     }
 
     fn assert_ignore_order<T: Eq + Hash + Debug>(
